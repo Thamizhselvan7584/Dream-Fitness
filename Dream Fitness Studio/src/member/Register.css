@@ -959,6 +959,17 @@ body { background: #f4f7fb; color: #0f172a; }
 }
 .page-header h1, .logo-text { color: #0f172a; }
 .input-group input, .input-group select, .input-group textarea { color: #0f172a; border-radius: .8rem; }
+.input-group select {
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(15,23,42,0.55)' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+}
+.input-group select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+.input-group select option[disabled] {
+  color: #64748b;
+}
 .input-group input[type="date"] {
   min-height: 48px;
   appearance: auto;
@@ -1010,6 +1021,17 @@ body { background: #f4f7fb; color: #0f172a; }
 :root[data-theme="dark"] .input-group input,
 :root[data-theme="dark"] .input-group select,
 :root[data-theme="dark"] .input-group textarea { color: #f8fafc; }
+:root[data-theme="dark"] .input-group select {
+  background-color: #1b2130;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(248,250,252,0.65)' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+}
+:root[data-theme="dark"] .input-group select option {
+  background: #1b2130;
+  color: #f8fafc;
+}
+:root[data-theme="dark"] .input-group select option[disabled] {
+  color: #94a3b8;
+}
 :root[data-theme="dark"] .input-group input[type="date"] { color-scheme: dark; }
 :root[data-theme="dark"] .plan-card,
 :root[data-theme="dark"] .goal-chip { background: #1b2130; border-color: rgba(255, 255, 255, 0.14); color: #f8fafc; }
