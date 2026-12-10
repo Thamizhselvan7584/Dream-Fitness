@@ -183,7 +183,10 @@ function App() {
       <header className="header">
         {page === 'admin' ? <span className="brand"><span className="brand-mark" aria-hidden="true">DF</span><span>DREAM FITNESS<small>STUDIO</small></span></span> : <a className="brand" href="#home"><span className="brand-mark" aria-hidden="true">DF</span><span>DREAM FITNESS<small>STUDIO</small></span></a>}
         {page === 'admin' ? <div className="actions">{themeBtn}<button className="button secondary compact" onClick={logout}>Sign out</button></div> : <>
-        <button className="mobile-menu" aria-controls="studio-nav" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}>Menu</button>
+        <div className="mobile-controls">
+          {!user && <a className="button compact mobile-signin" href="#login">Sign in</a>}
+          <button className="mobile-menu" aria-controls="studio-nav" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}>Menu</button>
+        </div>
         <nav id="studio-nav" className={navOpen ? "expanded" : ""} aria-label="Primary navigation" onClick={() => setNavOpen(false)}>
           <a href="#home" aria-current={page === 'home' ? 'page' : undefined}>Home</a>
           <a href="#plans" aria-current={page === 'plans' ? 'page' : undefined}>Membership</a>
@@ -193,7 +196,7 @@ function App() {
             {!isAdmin && <a href="#dashboard">Dashboard</a>}
             {isAdmin && <a href="#admin">Admin portal</a>}
             <button className="button secondary compact" onClick={logout}>Sign out</button>
-          </> : <a className="button compact" href="#login">Sign in</a>}
+          </> : <a className="button compact desktop-signin" href="#login">Sign in</a>}
         </nav>
         </>}
       </header>
