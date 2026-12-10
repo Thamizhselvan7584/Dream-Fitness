@@ -322,7 +322,8 @@ export default function Dashboard(props) {
 
 <main className="dashboard-content">
 
-<div id="tab-overview" className={'tab-panel' + (tab === 'overview' ? ' active' : '')}>
+{tab === 'overview' && (
+<div id="tab-overview" className="tab-panel active">
 
 <div className="hero-banner">
 <div className="banner-text">
@@ -521,7 +522,10 @@ export default function Dashboard(props) {
 </div>
 </div>
 
-<div id="tab-workouts" className={'tab-panel' + (tab === 'workouts' ? ' active' : '')}>
+)}
+
+{tab === 'workouts' && (
+<div id="tab-workouts" className="tab-panel active">
 {activeMusclePage ? (() => {
   const activeGroup = muscleGroups.find(group => group.name === activeMusclePage) || muscleGroups[0];
   return (
@@ -628,8 +632,10 @@ export default function Dashboard(props) {
 </>
 )}
 </div>
+)}
 
-<div id="tab-nutrition" className={'tab-panel' + (tab === 'nutrition' ? ' active' : '')}>
+{tab === 'nutrition' && (
+<div id="tab-nutrition" className="tab-panel active">
 <div className="dash-card">
 <div className="card-title-row">
 <div className="card-title">
@@ -1024,8 +1030,10 @@ export default function Dashboard(props) {
 </div>
 
 </div>
+)}
 
-<div id="tab-classes" className={'tab-panel' + (tab === 'classes' ? ' active' : '')}>
+{tab === 'classes' && (
+<div id="tab-classes" className="tab-panel active">
 <div className="dash-card">
 <div className="card-title-row">
 <div className="card-title">
@@ -1073,7 +1081,10 @@ export default function Dashboard(props) {
 </div>
 </div>
 
-<div id="tab-membership" className={'tab-panel' + (tab === 'membership' ? ' active' : '')}>
+)}
+
+{tab === 'membership' && (
+<div id="tab-membership" className="tab-panel active">
 <div className="dash-card">
 <div className="card-title-row">
 <div className="card-title">
@@ -1106,8 +1117,10 @@ export default function Dashboard(props) {
 </div>
 </div>
 </div>
+)}
 
-<div id="tab-chat" className={'tab-panel' + (tab === 'chat' ? ' active' : '')}>
+{tab === 'chat' && (
+<div id="tab-chat" className="tab-panel active">
 <div className="dash-card">
 <div className="card-title-row">
 <div className="card-title">
@@ -1118,6 +1131,7 @@ export default function Dashboard(props) {
 <SupportChat memberEmail={user.email} memberName={user.name} role="member" />
 </div>
 </div>
+)}
 
 </main>
 </div>
@@ -1147,5 +1161,28 @@ export default function Dashboard(props) {
   <i className="fa-solid fa-comments" aria-hidden="true" />
 </button>
 )}
+<nav className="mobile-bottom-nav" aria-label="Mobile dashboard navigation">
+  {[
+    { id: 'overview', label: 'Home', icon: 'fa-house' },
+    { id: 'workouts', label: 'Workouts', icon: 'fa-dumbbell' },
+    { id: 'nutrition', label: 'Nutrition', icon: 'fa-bowl-food' },
+    { id: 'classes', label: 'Classes', icon: 'fa-calendar-check' },
+    { id: 'membership', label: 'Plan', icon: 'fa-id-card' },
+  ].map(item => (
+    <button
+      key={item.id}
+      type="button"
+      className={'mobile-bottom-nav-item' + (tab === item.id ? ' active' : '')}
+      aria-current={tab === item.id ? 'page' : undefined}
+      onClick={() => {
+        switchTab(item.id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+    >
+      <i className={'fa-solid ' + item.icon} aria-hidden="true" />
+      <span>{item.label}</span>
+    </button>
+  ))}
+</nav>
 </>;
 }
