@@ -959,6 +959,30 @@ body { background: #f4f7fb; color: #0f172a; }
 }
 .page-header h1, .logo-text { color: #0f172a; }
 .input-group input, .input-group select, .input-group textarea { color: #0f172a; border-radius: .8rem; }
+.input-group input[type="date"] {
+  min-height: 48px;
+  appearance: auto;
+  -webkit-appearance: auto;
+  color-scheme: light;
+  text-align: left;
+  line-height: 1.4;
+}
+.input-group input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  color: inherit;
+}
+@media (max-width: 599px) {
+  .step {
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+  .step-label {
+    display: block;
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+}
 .plan-card, .goal-chip { background: #ffffff; border-color: rgba(15, 23, 42, 0.12); color: #0f172a; }
 .btn-next, .btn-submit {
   background: linear-gradient(135deg, #ef4444, #f97316);
@@ -986,6 +1010,7 @@ body { background: #f4f7fb; color: #0f172a; }
 :root[data-theme="dark"] .input-group input,
 :root[data-theme="dark"] .input-group select,
 :root[data-theme="dark"] .input-group textarea { color: #f8fafc; }
+:root[data-theme="dark"] .input-group input[type="date"] { color-scheme: dark; }
 :root[data-theme="dark"] .plan-card,
 :root[data-theme="dark"] .goal-chip { background: #1b2130; border-color: rgba(255, 255, 255, 0.14); color: #f8fafc; }
 :root[data-theme="dark"] .toast { background: #161b26; color: #f8fafc; }
