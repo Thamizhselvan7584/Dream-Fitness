@@ -226,6 +226,7 @@ export default function Dashboard(props) {
     });
     sessionStorage.setItem('dashboardTab', next);
     setMenu(false);
+    window.scrollTo(0, 0);
   }, []);
   return <>
 <style>{css}</style>
@@ -339,7 +340,7 @@ export default function Dashboard(props) {
 <main className="dashboard-content">
 
 {tab === 'overview' && (
-<div id="tab-overview" className="tab-panel active">
+<div id="tab-overview" key={day} className="tab-panel active">
 
 <div className="hero-banner">
 <div className="banner-text">
@@ -435,7 +436,10 @@ export default function Dashboard(props) {
       const present = attended(records[key]);
       return <button type="button" key={key} aria-label={key + (present ? ', attended' : '')}
         aria-pressed={key === day} disabled={key > today}
-        onClick={() => setChosenDate(key === today ? '' : key)}>
+        onClick={() => {
+          setChosenDate(key === today ? '' : key);
+          window.scrollTo(0, 0);
+        }}>
         {i + 1} {present && <i className="fa-solid fa-check" aria-hidden="true" />}
       </button>;
     })}
@@ -1204,7 +1208,6 @@ export default function Dashboard(props) {
   onClick={() => {
     switchTab('chat');
     setChatOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }}
   aria-label="Open chat with Studio Admin"
   title="Chat with Studio Admin"
@@ -1231,7 +1234,6 @@ export default function Dashboard(props) {
           location.hash = item.href;
         } else {
           switchTab(item.id);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       }}
     >

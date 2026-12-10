@@ -298,10 +298,8 @@ footer {
 .page-transition {
   animation: pageEnter 0.28s ease;
 }
-html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  html { scroll-behavior: auto; }
 }
 
 .mobile-controls, .mobile-menu { display: none; }
@@ -590,6 +588,10 @@ html { scroll-behavior: smooth; }
 .notif-copy small { font-size: 0.74rem; color: var(--muted); line-height: 1.35; }
 .mobile-bottom-nav { display: none; }
 @media (max-width: 768px) {
+  .header, .card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
   .member-profile { padding-bottom: 6rem; }
   .mobile-bottom-nav {
     position: fixed;

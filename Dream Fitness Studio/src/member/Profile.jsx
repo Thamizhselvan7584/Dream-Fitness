@@ -1,5 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import idCardCss from './idCard.css?inline';
+
+const IdCardStyles = memo(function IdCardStyles() {
+  return <style>{idCardCss}</style>;
+});
 
 function resizeToDataUrl(source, width, height) {
   const size = Math.min(400, Math.max(width, height));
@@ -32,10 +36,14 @@ const CARD_FINISHES = [
   { id: 'matte', label: 'Matte', icon: 'fa-eye' },
 ];
 
-export function MembershipIdCard({ user, booking }) {
+export const MembershipIdCard = memo(function MembershipIdCard({ user, booking }) {
   const [flipped, setFlipped] = useState(false);
   const [finish, setFinish] = useState('matte');
-  const [tilt, setTilt] = useState({ x: 0, y: 0, mx: 50, my: 35 });
+  const sceneRef = useRef(null);
+  const hangRef = useRef(null);
+  const dragRef = useRef(null);
+  const rafRef = useRef(0);
+  const movedRef = useRef(false);
   const info = user.profile || {};
   const initials = user.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
   const planName = booking?.plan || info.preferredPlan || 'Studio Member';
@@ -43,21 +51,72 @@ export function MembershipIdCard({ user, booking }) {
   const memberCode = 'DFS-' + (user.salt ? user.salt.slice(0, 6).toUpperCase() : 'MEMBER');
   const isVerified = ['Approved', 'Confirmed', 'Active Member'].includes(status);
 
+  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+
+  function handlePointerDown(event) {
+    if (event.button && event.button !== 0) return;
+    movedRef.current = false;
+    dragRef.current = { x: event.clientX, y: event.clientY };
+    hangRef.current?.classList.add('is-dragging');
+  }
+
   function handlePointerMove(event) {
+    if (dragRef.current && hangRef.current) {
+      const dx = Math.max(-75, Math.min(75, event.clientX - dragRef.current.x));
+      const dy = Math.max(-10, Math.min(84, event.clientY - dragRef.current.y));
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) movedRef.current = true;
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = requestAnimationFrame(() => {
+        const hangEl = hangRef.current;
+        if (!hangEl) return;
+        hangEl.style.setProperty('--drag-x', (dx * 0.72).toFixed(1) + 'px');
+        hangEl.style.setProperty('--drag-y', (dy * 0.5).toFixed(1) + 'px');
+        hangEl.style.setProperty('--strap-h', Math.round(62 + Math.max(0, dy)) + 'px');
+        hangEl.style.setProperty('--swing-deg', (-dx * 0.24).toFixed(2) + 'deg');
+      });
+      return;
+    }
+    if (event.pointerType === 'touch' || !sceneRef.current) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const nx = (event.clientX - rect.left) / rect.width;
     const ny = (event.clientY - rect.top) / rect.height;
-    setTilt({
-      x: Number((-(ny - 0.5) * 18).toFixed(2)),
-      y: Number(((nx - 0.5) * 22).toFixed(2)),
-      mx: Math.round(nx * 100),
-      my: Math.round(ny * 100),
+    cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      const el = sceneRef.current;
+      if (!el) return;
+      el.style.setProperty('--rx', (-(ny - 0.5) * 18).toFixed(2) + 'deg');
+      el.style.setProperty('--ry', ((nx - 0.5) * 22).toFixed(2) + 'deg');
+      el.style.setProperty('--mx', Math.round(nx * 100) + '%');
+      el.style.setProperty('--my', Math.round(ny * 100) + '%');
     });
+  }
+
+  function releaseDrag() {
+    cancelAnimationFrame(rafRef.current);
+    if (dragRef.current && hangRef.current) {
+      const hangEl = hangRef.current;
+      hangEl.classList.remove('is-dragging');
+      hangEl.style.setProperty('--drag-x', '0px');
+      hangEl.style.setProperty('--drag-y', '0px');
+      hangEl.style.setProperty('--strap-h', '62px');
+      hangEl.style.setProperty('--swing-deg', '0deg');
+      dragRef.current = null;
+    }
+  }
+
+  function resetTilt() {
+    releaseDrag();
+    if (!sceneRef.current) return;
+    const el = sceneRef.current;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+    el.style.setProperty('--mx', '50%');
+    el.style.setProperty('--my', '35%');
   }
 
   return (
     <div className="id-pass-stage">
-      <style>{idCardCss}</style>
+      <IdCardStyles />
       <div className="id-pass-header">
         <div className="id-pass-title-row">
           <span className="id-pass-shield" aria-hidden="true"><i className="fa-solid fa-shield-halved" /></span>
@@ -66,14 +125,14 @@ export function MembershipIdCard({ user, booking }) {
               <span>DIGITAL MEMBER ID PASS</span>
               <span className="id-live-pill">• 3D LIVE</span>
             </div>
-            <p className="id-pass-sub">Interactive 3D Pass • ID: <strong>{memberCode}</strong></p>
+            <p className="id-pass-sub">Pull &amp; drag badge or tap to flip • <strong>{memberCode}</strong></p>
           </div>
         </div>
         <div className="id-pass-actions">
           <button type="button" className="id-flip-btn" onClick={() => setFlipped(v => !v)}>
             <i className="fa-solid fa-rotate" aria-hidden="true" /> Flip Badge
           </button>
-          <button type="button" className="id-reset-btn" onClick={() => { setFlipped(false); setTilt({ x: 0, y: 0, mx: 50, my: 35 }); }} aria-label="Reset card angle" title="Reset angle">
+          <button type="button" className="id-reset-btn" onClick={() => { setFlipped(false); resetTilt(); }} aria-label="Reset card angle" title="Reset angle">
             <i className="fa-solid fa-arrows-rotate" aria-hidden="true" />
           </button>
         </div>
@@ -81,25 +140,28 @@ export function MembershipIdCard({ user, booking }) {
 
       <div
         className="id-pass-viewport"
+        onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerLeave={() => setTilt({ x: 0, y: 0, mx: 50, my: 35 })}
+        onPointerUp={releaseDrag}
+        onPointerCancel={releaseDrag}
+        onPointerLeave={resetTilt}
       >
-        <div className={'id-card-hanging' + (flipped ? ' is-flipped' : '')}>
+        <div ref={hangRef} className={'id-card-hanging' + (flipped ? ' is-flipped' : '')}>
           <div className="id-lanyard" aria-hidden="true">
             <span className="id-strap" />
             <span className="id-clasp" />
             <span className="id-hook" />
           </div>
-          <div
-            className="id-card-scene"
-            style={{ '--rx': tilt.x + 'deg', '--ry': tilt.y + 'deg', '--mx': tilt.mx + '%', '--my': tilt.my + '%' }}
-          >
+          <div ref={sceneRef} className="id-card-scene">
             <button
               type="button"
               className={'id-card-flipper' + (flipped ? ' is-flipped' : '')}
-              onClick={() => setFlipped(v => !v)}
+              onClick={() => {
+                if (movedRef.current) { movedRef.current = false; return; }
+                setFlipped(v => !v);
+              }}
               aria-pressed={flipped}
-              aria-label="Membership ID Card. Click to flip."
+              aria-label="Membership ID Card. Pull to stretch or tap to flip."
             >
               <article className={'id-card id-card-face id-card-front finish-' + finish}>
                 <span className="id-card-slot" aria-hidden="true" />
@@ -180,7 +242,7 @@ export function MembershipIdCard({ user, booking }) {
       </div>
     </div>
   );
-}
+});
 
 export default function Profile({ user, booking, onBack, onPhotoChange, onProfileUpdate, onSignOut }) {
   const info = user.profile || {};
@@ -297,7 +359,7 @@ export default function Profile({ user, booking, onBack, onPhotoChange, onProfil
     }
   }
 
-  const sections = [
+  const sections = useMemo(() => [
     ['Personal details', [
       ['Name', user.name], ['Email', user.email], ['Phone', info.phone],
       ['Date of birth', info.dob], ['Gender', info.gender],
@@ -308,7 +370,7 @@ export default function Profile({ user, booking, onBack, onPhotoChange, onProfil
       ['Preferred plan', info.preferredPlan], ['Health notes', info.medicalNotes],
     ]],
     ['Emergency contact', [['Name', info.emergencyName], ['Phone', info.emergencyPhone]]],
-  ];
+  ], [user.name, user.email, info.phone, info.dob, info.gender, info.fitnessLevel, info.goals, info.height, info.weight, info.preferredPlan, info.medicalNotes, info.emergencyName, info.emergencyPhone]);
   return <section className="section member-profile">
     <div className="profile-top-row">
       <h1>{onBack ? user.name + '’s profile' : 'My profile'}</h1>
@@ -416,7 +478,7 @@ export default function Profile({ user, booking, onBack, onPhotoChange, onProfil
               if (item.id === 'profile') return;
               sessionStorage.setItem('dashboardTab', item.id);
               location.hash = '#dashboard';
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo(0, 0);
             }}
           >
             <i className={'fa-solid ' + item.icon} aria-hidden="true" />

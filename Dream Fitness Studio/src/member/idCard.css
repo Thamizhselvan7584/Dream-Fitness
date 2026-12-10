@@ -75,7 +75,7 @@
 .id-pass-viewport {
   position: relative;
   border-radius: 1.25rem;
-  padding: 0 1rem 1.6rem;
+  padding: 0 1rem 2rem;
   background:
     radial-gradient(circle at 50% 42%, rgba(99, 102, 241, 0.28), transparent 62%),
     radial-gradient(circle at 50% 85%, rgba(139, 92, 246, 0.14), transparent 55%),
@@ -85,7 +85,11 @@
   overflow: hidden;
   display: flex;
   justify-content: center;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
 }
+.id-pass-viewport:active { cursor: grabbing; }
 .id-card-hanging {
   display: flex;
   flex-direction: column;
@@ -94,11 +98,18 @@
   max-width: 19.5rem;
   margin-inline: auto;
   transform-origin: top center;
-  animation: lanyardSway 5.5s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0) rotate(var(--swing-deg, 0deg));
+  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: lanyardSway 4.8s ease-in-out infinite;
+}
+.id-card-hanging.is-dragging {
+  animation: none;
+  transition: none;
 }
 @keyframes lanyardSway {
-  0%, 100% { transform: rotate(-1.1deg); }
-  50% { transform: rotate(1.1deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2.2deg); }
+  50% { transform: translate3d(0, 0, 0) rotate(2.2deg); }
 }
 .id-lanyard {
   display: flex;
@@ -112,14 +123,17 @@
 .id-card-hanging.is-flipped .id-lanyard { transform: rotateY(180deg); }
 .id-strap {
   width: 34px;
-  height: 62px;
+  height: var(--strap-h, 62px);
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 2px, transparent 2px 32px, rgba(255, 255, 255, 0.06) 32px),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.12) 0 2px, transparent 2px 6px),
     linear-gradient(90deg, #111827, #334155 50%, #111827);
   box-shadow: 0 8px 18px -4px rgba(0, 0, 0, 0.75);
-  transition: clip-path 0.7s cubic-bezier(.22, 1, .36, 1);
+  transition: height 0.55s cubic-bezier(0.22, 1.4, 0.36, 1), clip-path 0.7s cubic-bezier(.22, 1, .36, 1);
   clip-path: polygon(0 0, 100% 0, 100% 50%, 100% 100%, 0 100%, 0 50%);
+}
+.id-card-hanging.is-dragging .id-strap {
+  transition: clip-path 0.7s cubic-bezier(.22, 1, .36, 1);
 }
 .id-card-hanging.is-flipped .id-strap {
   clip-path: polygon(0 0, 100% 0, 62% 52%, 100% 100%, 0 100%, 38% 52%);
@@ -397,3 +411,6 @@
   cursor: pointer;
 }
 .id-finish-pill.active { background: linear-gradient(135deg, #7c3aed, #6366f1); border-color: transparent; color: #ffffff; }
+@media (prefers-reduced-motion: reduce) {
+  .id-card-hanging { animation: none; }
+}
