@@ -1132,14 +1132,20 @@ export default function Dashboard(props) {
     </div>
   </div>
 )}
+{tab !== 'chat' && (
 <button
   type="button"
   className="floating-chat-fab"
-  onClick={() => setChatOpen(v => !v)}
-  aria-label={chatOpen ? 'Close chat' : 'Open chat with Studio Admin'}
+  onClick={() => {
+    switchTab('chat');
+    setChatOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }}
+  aria-label="Open chat with Studio Admin"
   title="Chat with Studio Admin"
 >
-  <i className={'fa-solid ' + (chatOpen ? 'fa-xmark' : 'fa-comments')} aria-hidden="true" />
+  <i className="fa-solid fa-comments" aria-hidden="true" />
 </button>
+)}
 </>;
 }

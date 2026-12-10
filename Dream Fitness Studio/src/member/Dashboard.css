@@ -1756,6 +1756,7 @@ html, body { overflow-x: hidden; }
     min-height: 40px;
   }
   .streak-pill {
+    display: inline-flex;
     padding: 7px 12px;
     font-size: 0.78rem;
   }
