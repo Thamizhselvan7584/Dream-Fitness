@@ -40,10 +40,21 @@ export const MembershipIdCard = memo(function MembershipIdCard({ user, booking }
   const [flipped, setFlipped] = useState(false);
   const [finish, setFinish] = useState('matte');
   const sceneRef = useRef(null);
-  const hangRef = useRef(null);
-  const dragRef = useRef(null);
-  const rafRef = useRef(0);
-  const movedRef = useRef(false);
+  const dragElRef = useRef(null);
+  const strapRef = useRef(null);
+  const physRef = useRef({
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    x: 0,
+    y: 0,
+    tx: 0,
+    ty: 0,
+    vx: 0,
+    vy: 0,
+    raf: 0,
+    moved: false,
+  });
   const info = user.profile || {};
   const initials = user.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
   const planName = booking?.plan || info.preferredPlan || 'Studio Member';
@@ -51,61 +62,85 @@ export const MembershipIdCard = memo(function MembershipIdCard({ user, booking }
   const memberCode = 'DFS-' + (user.salt ? user.salt.slice(0, 6).toUpperCase() : 'MEMBER');
   const isVerified = ['Approved', 'Confirmed', 'Active Member'].includes(status);
 
-  useEffect(() => () => cancelAnimationFrame(rafRef.current), []);
+  useEffect(() => {
+    const p = physRef.current;
+    function step() {
+      const el = dragElRef.current;
+      const strap = strapRef.current;
+      if (!el || !strap) { p.raf = 0; return; }
+      const stiffness = p.dragging ? 0.32 : 0.12;
+      const damping = p.dragging ? 0.7 : 0.84;
+      p.vx = (p.vx + (p.tx - p.x) * stiffness) * damping;
+      p.vy = (p.vy + (p.ty - p.y) * stiffness) * damping;
+      p.x += p.vx;
+      p.y += p.vy;
+
+      const rot = (p.x * 0.32 + p.vx * 0.45).toFixed(2);
+      el.style.transform = `rotate(${rot}deg)`;
+      strap.style.height = Math.max(48, 62 + p.y).toFixed(1) + 'px';
+
+      const settled = !p.dragging && Math.abs(p.x) < 0.15 && Math.abs(p.y) < 0.15 && Math.abs(p.vx) < 0.15 && Math.abs(p.vy) < 0.15;
+      if (settled) {
+        p.x = 0; p.y = 0; p.vx = 0; p.vy = 0;
+        el.style.transform = 'rotate(0deg)';
+        strap.style.height = '62px';
+        p.raf = 0;
+        return;
+      }
+      p.raf = requestAnimationFrame(step);
+    }
+
+    function onWindowMove(event) {
+      if (!p.dragging) return;
+      const dx = Math.max(-72, Math.min(72, event.clientX - p.startX));
+      const dy = Math.max(-10, Math.min(82, event.clientY - p.startY));
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) p.moved = true;
+      p.tx = dx * 0.65;
+      p.ty = dy;
+      if (!p.raf) p.raf = requestAnimationFrame(step);
+    }
+
+    function onWindowUp() {
+      if (!p.dragging) return;
+      p.dragging = false;
+      p.tx = 0;
+      p.ty = 0;
+      if (!p.raf) p.raf = requestAnimationFrame(step);
+    }
+
+    window.addEventListener('pointermove', onWindowMove, { passive: true });
+    window.addEventListener('pointerup', onWindowUp);
+    window.addEventListener('pointercancel', onWindowUp);
+    return () => {
+      cancelAnimationFrame(p.raf);
+      window.removeEventListener('pointermove', onWindowMove);
+      window.removeEventListener('pointerup', onWindowUp);
+      window.removeEventListener('pointercancel', onWindowUp);
+    };
+  }, []);
 
   function handlePointerDown(event) {
     if (event.button && event.button !== 0) return;
-    movedRef.current = false;
-    dragRef.current = { x: event.clientX, y: event.clientY };
-    hangRef.current?.classList.add('is-dragging');
+    const p = physRef.current;
+    p.dragging = true;
+    p.moved = false;
+    p.startX = event.clientX - p.x / 0.65;
+    p.startY = event.clientY - p.y;
   }
 
-  function handlePointerMove(event) {
-    if (dragRef.current && hangRef.current) {
-      const dx = Math.max(-75, Math.min(75, event.clientX - dragRef.current.x));
-      const dy = Math.max(-10, Math.min(84, event.clientY - dragRef.current.y));
-      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) movedRef.current = true;
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(() => {
-        const hangEl = hangRef.current;
-        if (!hangEl) return;
-        hangEl.style.setProperty('--drag-x', (dx * 0.72).toFixed(1) + 'px');
-        hangEl.style.setProperty('--drag-y', (dy * 0.5).toFixed(1) + 'px');
-        hangEl.style.setProperty('--strap-h', Math.round(62 + Math.max(0, dy)) + 'px');
-        hangEl.style.setProperty('--swing-deg', (-dx * 0.24).toFixed(2) + 'deg');
-      });
-      return;
-    }
-    if (event.pointerType === 'touch' || !sceneRef.current) return;
+  function handleViewportHover(event) {
+    if (physRef.current.dragging || event.pointerType === 'touch' || !sceneRef.current) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const nx = (event.clientX - rect.left) / rect.width;
     const ny = (event.clientY - rect.top) / rect.height;
-    cancelAnimationFrame(rafRef.current);
-    rafRef.current = requestAnimationFrame(() => {
-      const el = sceneRef.current;
-      if (!el) return;
-      el.style.setProperty('--rx', (-(ny - 0.5) * 18).toFixed(2) + 'deg');
-      el.style.setProperty('--ry', ((nx - 0.5) * 22).toFixed(2) + 'deg');
-      el.style.setProperty('--mx', Math.round(nx * 100) + '%');
-      el.style.setProperty('--my', Math.round(ny * 100) + '%');
-    });
-  }
-
-  function releaseDrag() {
-    cancelAnimationFrame(rafRef.current);
-    if (dragRef.current && hangRef.current) {
-      const hangEl = hangRef.current;
-      hangEl.classList.remove('is-dragging');
-      hangEl.style.setProperty('--drag-x', '0px');
-      hangEl.style.setProperty('--drag-y', '0px');
-      hangEl.style.setProperty('--strap-h', '62px');
-      hangEl.style.setProperty('--swing-deg', '0deg');
-      dragRef.current = null;
-    }
+    const el = sceneRef.current;
+    el.style.setProperty('--rx', (-(ny - 0.5) * 16).toFixed(2) + 'deg');
+    el.style.setProperty('--ry', ((nx - 0.5) * 20).toFixed(2) + 'deg');
+    el.style.setProperty('--mx', Math.round(nx * 100) + '%');
+    el.style.setProperty('--my', Math.round(ny * 100) + '%');
   }
 
   function resetTilt() {
-    releaseDrag();
     if (!sceneRef.current) return;
     const el = sceneRef.current;
     el.style.setProperty('--rx', '0deg');
@@ -141,28 +176,27 @@ export const MembershipIdCard = memo(function MembershipIdCard({ user, booking }
       <div
         className="id-pass-viewport"
         onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={releaseDrag}
-        onPointerCancel={releaseDrag}
+        onPointerMove={handleViewportHover}
         onPointerLeave={resetTilt}
       >
-        <div ref={hangRef} className={'id-card-hanging' + (flipped ? ' is-flipped' : '')}>
-          <div className="id-lanyard" aria-hidden="true">
-            <span className="id-strap" />
-            <span className="id-clasp" />
-            <span className="id-hook" />
-          </div>
-          <div ref={sceneRef} className="id-card-scene">
-            <button
-              type="button"
-              className={'id-card-flipper' + (flipped ? ' is-flipped' : '')}
-              onClick={() => {
-                if (movedRef.current) { movedRef.current = false; return; }
-                setFlipped(v => !v);
-              }}
-              aria-pressed={flipped}
-              aria-label="Membership ID Card. Pull to stretch or tap to flip."
-            >
+        <div className={'id-card-hanging' + (flipped ? ' is-flipped' : '')}>
+          <div ref={dragElRef} className="id-card-spring">
+            <div className="id-lanyard" aria-hidden="true">
+              <span ref={strapRef} className="id-strap" />
+              <span className="id-clasp" />
+              <span className="id-hook" />
+            </div>
+            <div ref={sceneRef} className="id-card-scene">
+              <button
+                type="button"
+                className={'id-card-flipper' + (flipped ? ' is-flipped' : '')}
+                onClick={() => {
+                  if (physRef.current.moved) { physRef.current.moved = false; return; }
+                  setFlipped(v => !v);
+                }}
+                aria-pressed={flipped}
+                aria-label="Membership ID Card. Pull to stretch or tap to flip."
+              >
               <article className={'id-card id-card-face id-card-front finish-' + finish}>
                 <span className="id-card-slot" aria-hidden="true" />
                 <div className="id-badge-banner">
@@ -219,7 +253,8 @@ export const MembershipIdCard = memo(function MembershipIdCard({ user, booking }
                   <div className="id-card-barcode" />
                 </div>
               </article>
-            </button>
+              </button>
+            </div>
           </div>
         </div>
       </div>
