@@ -1,5 +1,6 @@
 import ActivityLog, { weeklySplit, workoutForDate } from './ActivityLog';
 import SupportChat from '../SupportChat';
+import NotificationBell from './NotificationBell';
 import { MembershipIdCard } from './Profile';
 import { CalorieCard, WeeklyCalories } from './Calories';
 import css from './Dashboard.css?inline';
@@ -153,7 +154,8 @@ const muscleGroups = [
 export default function Dashboard(props) {
   const { user, booking, signOut, theme, onToggleTheme } = props;
   const { notice, setNotice } = useMessage();
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(() => sessionStorage.getItem('dashboardTab') || 'overview');
+  const [lastTab, setLastTab] = useState('overview');
   const [selectedWorkoutDay, setSelectedWorkoutDay] = useState('Monday');
   const [activeMusclePage, setActiveMusclePage] = useState(null);
   const [nutriPrefs, saveNutriPrefs] = useStoredState('nutrition:' + user.email, {
@@ -193,6 +195,8 @@ export default function Dashboard(props) {
   const monthStart = new Date(year, monthNumber - 1, 1);
   const monthDays = new Date(year, monthNumber, 0).getDate();
   const [records, saveRecords] = useStoredState('routine:' + user.email, {});
+  const [burnTarget, saveBurnTarget] = useStoredState('calorie-target:' + user.email, 500);
+  const startWeight = Number(user.profile?.weight) || null;
   const done = records[day]?.done || [];
   const routineComplete = Boolean(records[day]?.finished || done.length === exerciseCount);
   const progress = Math.round(done.length / exerciseCount * 100);
@@ -215,7 +219,14 @@ export default function Dashboard(props) {
   const waterPct = Math.min(100, Math.round(water / 3.5 * 100));
   const addWater = useCallback(amount => setWater(value => Math.min(4.5, value + amount)), []);
   const toggleExercise = useCallback(index => updateDay(day, { finished: false, done: done.includes(index) ? done.filter(item => item !== index) : [...done, index] }), [day, done, updateDay]);
-  const switchTab = useCallback(next => { setTab(next); setMenu(false); }, []);
+  const switchTab = useCallback(next => {
+    setTab(prev => {
+      if (prev !== 'chat' && next === 'chat') setLastTab(prev);
+      return next;
+    });
+    sessionStorage.setItem('dashboardTab', next);
+    setMenu(false);
+  }, []);
   return <>
 <style>{css}</style>
 
@@ -301,6 +312,10 @@ export default function Dashboard(props) {
 <button className="menu-toggle" id="menuToggle" aria-label="Open navigation" aria-controls="sidebar" aria-expanded={menu} onClick={event => { event.preventDefault(); setMenu(!menu); }}>
 <i className="fa-solid fa-bars"></i>
 </button>
+<a className="mobile-brand" href="#dashboard" onClick={event => { event.preventDefault(); switchTab('overview'); }}>
+<span className="mobile-brand-mark" aria-hidden="true">DF</span>
+<span className="mobile-brand-name">{'Hello, ' + user.name + '!'}</span>
+</a>
 <div className="greeting">
 <h2>{'Hello, ' + user.name + '!'}</h2>
 <p>Ready to crush today's workout? Let's go!</p>
@@ -312,6 +327,7 @@ export default function Dashboard(props) {
   <i className={'fa-solid ' + (theme === 'dark' ? 'fa-sun' : 'fa-moon')} aria-hidden="true"></i>
   <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
 </button>
+<NotificationBell user={user} booking={booking} onOpenChat={() => switchTab('chat')} />
 <div className="streak-pill">
 <i className="fa-solid fa-fire"></i>
 <span>{totalDaysAttended} Day Streak</span>
@@ -336,11 +352,11 @@ export default function Dashboard(props) {
 <div className="lbl">Days attended this month</div>
 </div>
 <div className="banner-stat-box">
-<div className="num">74.2 kg</div>
+<div className="num">{startWeight != null ? startWeight + ' kg' : '—'}</div>
 <div className="lbl">Current Weight</div>
 </div>
 <div className="banner-stat-box">
-<div className="num">-3.8 kg</div>
+<div className="num">{startWeight != null ? '0 kg' : '—'}</div>
 <div className="lbl" style={{"color": "var(--success)"}}>Total Lost</div>
 </div>
 </div>
@@ -348,7 +364,7 @@ export default function Dashboard(props) {
 
 <div className="stats-grid">
 
-<CalorieCard key={day} day={day} record={records[day]} dateLabel={dateLabel} targetCalories={calculatedCalories} />
+<CalorieCard key={day} day={day} record={records[day]} dateLabel={dateLabel} targetCalories={Number(burnTarget) || 500} onSaveTarget={target => saveBurnTarget(target)} />
 <div className="stat-card">
 <div className="stat-header">
 <span className="stat-title">Routine progress</span>
@@ -454,7 +470,20 @@ export default function Dashboard(props) {
         <span className="ex-meta">{ex.meta}</span>
       </div>
     </div>
-    <span className="ex-rest">{ex.rest}</span>
+    <div className="ex-right">
+      <span className="ex-rest">{ex.rest}</span>
+      <a
+        className="ex-video-btn"
+        href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.name + ' proper form tutorial')}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={'Watch video for ' + ex.name}
+        onClick={event => event.stopPropagation()}
+      >
+        <i className="fa-solid fa-circle-play" aria-hidden="true" />
+        <span>Video</span>
+      </a>
+    </div>
   </li>
 ))}
 </ul>
@@ -516,7 +545,7 @@ export default function Dashboard(props) {
 <li><i className="fa-solid fa-check"></i> Locker &amp; Shower Facilities</li>
 <li><i className="fa-solid fa-check"></i> Free Diet Consultation</li>
 </ul>
-<a href="#plans" className="upgrade-btn">View membership plans</a>
+<button type="button" className="upgrade-btn" onClick={() => switchTab('membership')}>View membership pass</button>
 </div>
 </div>
 </div>
@@ -769,8 +798,21 @@ export default function Dashboard(props) {
           },
         ];
         const mode = foodFilter === 'nonVeg' ? 'nonVeg' : 'veg';
-        const baseTotalKcal = meals.reduce((sum, m) => sum + (mode === 'veg' ? m.vegItems : m.nonVegItems).reduce((a, r) => a + r.kcal, 0), 0);
-        const scale = baseTotalKcal > 0 ? calories / baseTotalKcal : 1;
+        const baseTotals = meals.reduce((acc, m) => {
+          (mode === 'veg' ? m.vegItems : m.nonVegItems).forEach(r => {
+            acc.kcal += r.kcal;
+            acc.protein += r.protein;
+            acc.carbs += r.carbs;
+            acc.fats += r.fats;
+            acc.fiber += r.fiber;
+          });
+          return acc;
+        }, { kcal: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 });
+        const scale = baseTotals.kcal > 0 ? calories / baseTotals.kcal : 1;
+        const pScale = baseTotals.protein > 0 ? protein / baseTotals.protein : 1;
+        const cScale = baseTotals.carbs > 0 ? carbs / baseTotals.carbs : 1;
+        const fScale = baseTotals.fats > 0 ? fats / baseTotals.fats : 1;
+        const fibScale = baseTotals.fiber > 0 ? fiber / baseTotals.fiber : 1;
         const scaleWeight = (text) => text.replace(/^(\d+(?:\.\d+)?)/, n => String(Math.round(Number(n) * scale)));
         return (
           <div className="workout-day-detail" style={{marginTop: '20px'}}>
@@ -790,18 +832,16 @@ export default function Dashboard(props) {
             </p>
             <ul className="exercise-list">
               {meals.map(meal => {
-                const mealKcal = Math.round(calories * meal.pct);
-                const mealProtein = Math.round(protein * meal.pct);
                 const isOpen = expandedMeal === meal.slot;
                 const rawItems = mode === 'veg' ? meal.vegItems : meal.nonVegItems;
                 const items = rawItems.map(row => ({
                   ...row,
                   weight: scaleWeight(row.weight),
                   kcal: Math.round(row.kcal * scale),
-                  protein: Number((row.protein * scale).toFixed(1)),
-                  carbs: Number((row.carbs * scale).toFixed(1)),
-                  fats: Number((row.fats * scale).toFixed(1)),
-                  fiber: Number((row.fiber * scale).toFixed(1)),
+                  protein: Number((row.protein * pScale).toFixed(1)),
+                  carbs: Number((row.carbs * cScale).toFixed(1)),
+                  fats: Number((row.fats * fScale).toFixed(1)),
+                  fiber: Number((row.fiber * fibScale).toFixed(1)),
                 }));
                 const totals = items.reduce((acc, row) => ({
                   kcal: acc.kcal + row.kcal,
@@ -810,6 +850,8 @@ export default function Dashboard(props) {
                   fats: acc.fats + row.fats,
                   fiber: acc.fiber + row.fiber,
                 }), { kcal: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 });
+                const mealKcal = Math.round(totals.kcal);
+                const mealProtein = Math.round(totals.protein);
                 return (
                   <li className="meal-accordion-item" key={meal.slot}>
                     <button type="button" className={'exercise-item meal-trigger' + (isOpen ? ' active-meal' : '')}
@@ -863,10 +905,10 @@ export default function Dashboard(props) {
                 const list = mode === 'veg' ? meal.vegItems : meal.nonVegItems;
                 list.forEach(row => {
                   acc.kcal += row.kcal * scale;
-                  acc.protein += row.protein * scale;
-                  acc.carbs += row.carbs * scale;
-                  acc.fats += row.fats * scale;
-                  acc.fiber += row.fiber * scale;
+                  acc.protein += row.protein * pScale;
+                  acc.carbs += row.carbs * cScale;
+                  acc.fats += row.fats * fScale;
+                  acc.fiber += row.fiber * fibScale;
                 });
                 return acc;
               }, { kcal: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 });
@@ -1107,11 +1149,11 @@ export default function Dashboard(props) {
   {booking ? booking.plan + ' • ' + booking.status : 'No active membership booking.'}
 </p>
 <div style={{display: 'flex', gap: '12px', flexWrap: 'wrap'}}>
-<button className="checkin-btn" onClick={event => { event.preventDefault(); location.hash='#contact'; }}>
+<button className="checkin-btn" onClick={() => switchTab('chat')}>
 <i className="fa-solid fa-download"></i>
 <span>Request invoice</span>
 </button>
-<button className="upgrade-btn" style={{maxWidth: '200px'}} onClick={event => { event.preventDefault(); location.hash='#plans'; }}>
+<button className="upgrade-btn" style={{maxWidth: '200px'}} onClick={() => switchTab('chat')}>
 <span>Change Plan</span>
 </button>
 </div>
@@ -1127,6 +1169,15 @@ export default function Dashboard(props) {
 <i className="fa-solid fa-comments"></i>
 <span>Chat with Studio Admin</span>
 </div>
+<button
+  type="button"
+  className="chat-tab-close"
+  aria-label="Close chat"
+  title="Close chat"
+  onClick={() => switchTab(lastTab === 'chat' ? 'overview' : lastTab)}
+>
+  ×
+</button>
 </div>
 <SupportChat memberEmail={user.email} memberName={user.name} role="member" />
 </div>
@@ -1167,7 +1218,7 @@ export default function Dashboard(props) {
     { id: 'workouts', label: 'Workouts', icon: 'fa-dumbbell' },
     { id: 'nutrition', label: 'Nutrition', icon: 'fa-bowl-food' },
     { id: 'classes', label: 'Classes', icon: 'fa-calendar-check' },
-    { id: 'membership', label: 'Plan', icon: 'fa-id-card' },
+    { id: 'profile', label: 'Profile', icon: 'fa-user', href: '#profile' },
   ].map(item => (
     <button
       key={item.id}
@@ -1175,8 +1226,13 @@ export default function Dashboard(props) {
       className={'mobile-bottom-nav-item' + (tab === item.id ? ' active' : '')}
       aria-current={tab === item.id ? 'page' : undefined}
       onClick={() => {
-        switchTab(item.id);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (item.href) {
+          setMenu(false);
+          location.hash = item.href;
+        } else {
+          switchTab(item.id);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       }}
     >
       <i className={'fa-solid ' + item.icon} aria-hidden="true" />

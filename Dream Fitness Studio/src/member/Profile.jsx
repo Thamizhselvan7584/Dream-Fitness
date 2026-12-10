@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import idCardCss from './idCard.css?inline';
 
 function resizeToDataUrl(source, width, height) {
   const size = Math.min(400, Math.max(width, height));
@@ -24,45 +25,223 @@ function resizePhoto(file) {
   });
 }
 
+const CARD_FINISHES = [
+  { id: 'holo', label: 'Holo', icon: 'fa-wand-magic-sparkles' },
+  { id: 'gloss', label: 'Gloss', icon: 'fa-sparkles' },
+  { id: 'metal', label: 'Metal', icon: 'fa-layer-group' },
+  { id: 'matte', label: 'Matte', icon: 'fa-eye' },
+];
+
 export function MembershipIdCard({ user, booking }) {
+  const [flipped, setFlipped] = useState(false);
+  const [finish, setFinish] = useState('matte');
+  const [tilt, setTilt] = useState({ x: 0, y: 0, mx: 50, my: 35 });
   const info = user.profile || {};
   const initials = user.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
   const planName = booking?.plan || info.preferredPlan || 'Studio Member';
-  const status = booking?.status || 'No active booking';
+  const status = booking?.status || 'Active Member';
   const memberCode = 'DFS-' + (user.salt ? user.salt.slice(0, 6).toUpperCase() : 'MEMBER');
-  const statusTone = ['Approved', 'Confirmed'].includes(status) ? 'active' : status === 'Pending' ? 'pending' : 'neutral';
+  const isVerified = ['Approved', 'Confirmed', 'Active Member'].includes(status);
+
+  function handlePointerMove(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const nx = (event.clientX - rect.left) / rect.width;
+    const ny = (event.clientY - rect.top) / rect.height;
+    setTilt({
+      x: Number((-(ny - 0.5) * 18).toFixed(2)),
+      y: Number(((nx - 0.5) * 22).toFixed(2)),
+      mx: Math.round(nx * 100),
+      my: Math.round(ny * 100),
+    });
+  }
 
   return (
-    <article className="id-card" aria-label="Membership ID Card">
-      <div className="id-card-top">
-        <span className="id-card-brand">DREAM FITNESS STUDIO</span>
-        <span className={'id-status-pill ' + statusTone}>{status}</span>
-      </div>
-      <div className="id-card-body">
-        <div className="id-card-photo">
-          {info.photo ? <img src={info.photo} alt={user.name} /> : <span>{initials}</span>}
+    <div className="id-pass-stage">
+      <style>{idCardCss}</style>
+      <div className="id-pass-header">
+        <div className="id-pass-title-row">
+          <span className="id-pass-shield" aria-hidden="true"><i className="fa-solid fa-shield-halved" /></span>
+          <div>
+            <div className="id-pass-heading">
+              <span>DIGITAL MEMBER ID PASS</span>
+              <span className="id-live-pill">• 3D LIVE</span>
+            </div>
+            <p className="id-pass-sub">Interactive 3D Pass • ID: <strong>{memberCode}</strong></p>
+          </div>
         </div>
-        <div className="id-card-info">
-          <h3>{user.name}</h3>
-          <p className="id-card-email">{user.email}</p>
-          <div className="id-card-meta">
-            <div><small>Membership</small><strong>{planName}</strong></div>
-            <div><small>Member ID</small><strong>{memberCode}</strong></div>
+        <div className="id-pass-actions">
+          <button type="button" className="id-flip-btn" onClick={() => setFlipped(v => !v)}>
+            <i className="fa-solid fa-rotate" aria-hidden="true" /> Flip Badge
+          </button>
+          <button type="button" className="id-reset-btn" onClick={() => { setFlipped(false); setTilt({ x: 0, y: 0, mx: 50, my: 35 }); }} aria-label="Reset card angle" title="Reset angle">
+            <i className="fa-solid fa-arrows-rotate" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="id-pass-viewport"
+        onPointerMove={handlePointerMove}
+        onPointerLeave={() => setTilt({ x: 0, y: 0, mx: 50, my: 35 })}
+      >
+        <div className={'id-card-hanging' + (flipped ? ' is-flipped' : '')}>
+          <div className="id-lanyard" aria-hidden="true">
+            <span className="id-strap" />
+            <span className="id-clasp" />
+            <span className="id-hook" />
+          </div>
+          <div
+            className="id-card-scene"
+            style={{ '--rx': tilt.x + 'deg', '--ry': tilt.y + 'deg', '--mx': tilt.mx + '%', '--my': tilt.my + '%' }}
+          >
+            <button
+              type="button"
+              className={'id-card-flipper' + (flipped ? ' is-flipped' : '')}
+              onClick={() => setFlipped(v => !v)}
+              aria-pressed={flipped}
+              aria-label="Membership ID Card. Click to flip."
+            >
+              <article className={'id-card id-card-face id-card-front finish-' + finish}>
+                <span className="id-card-slot" aria-hidden="true" />
+                <div className="id-badge-banner">
+                  <strong>DREAM FITNESS STUDIO</strong>
+                  <small>MEMBER IDENTITY &amp; ACCESS PASS</small>
+                </div>
+                <div className="id-badge-tech" aria-hidden="true">
+                  <span className="id-emv-chip" />
+                  <i className="fa-solid fa-wifi id-nfc-icon" />
+                </div>
+                <div className="id-card-body">
+                  <div className="id-card-photo">
+                    {info.photo ? <img src={info.photo} alt={user.name} /> : <span>{initials}</span>}
+                    {isVerified && <span className="id-verified-dot" aria-hidden="true"><i className="fa-solid fa-check" /></span>}
+                  </div>
+                  <div className="id-card-info">
+                    <h3>{user.name}</h3>
+                    <span className="id-code-pill">ID: {memberCode}</span>
+                    <p className="id-plan-line">{planName.toUpperCase()} • DREAM FITNESS</p>
+                    <p className="id-card-email">{user.email}</p>
+                  </div>
+                </div>
+                <span className="id-holo-seal" aria-hidden="true">VERIFIED</span>
+                <div className="id-badge-footer">
+                  <span className="id-active-status"><i className="fa-solid fa-circle" aria-hidden="true" /> {status.toUpperCase()}</span>
+                  <span className="id-card-barcode" aria-hidden="true" />
+                </div>
+              </article>
+
+              <article className={'id-card id-card-face id-card-back finish-' + finish} aria-hidden={!flipped}>
+                <span className="id-card-slot" aria-hidden="true" />
+                <div className="id-card-strip" aria-hidden="true" />
+                <p className="id-back-legal">PROPERTY OF DREAM FITNESS STUDIO • NON-TRANSFERABLE</p>
+                <div className="id-qr-box" aria-hidden="true">
+                  <svg viewBox="0 0 21 21" className="id-qr-svg">
+                    <rect width="21" height="21" fill="#ffffff" />
+                    <path fill="#0f172a" d="M1 1h7v7H1zm2 2v3h3V3zm10-2h7v7h-7zm2 2v3h3V3zM1 13h7v7H1zm2 2v3h3v-3zm6-12h2v2H9zm0 4h2v4H9zm2 2h2v2h-2zm-8 2h2v2H3zm4 0h2v2H7zm4 2h4v2h-4zm4-2h2v2h-2zm2 2h2v4h-2zm-4 2h2v2h-2zm-4 2h2v4H9zm4 2h2v2h-2zm2-2h2v2h-2zm2 2h2v2h-2z" />
+                  </svg>
+                </div>
+                <p className="id-qr-caption">SCAN TO VERIFY OFFICIAL CREDENTIALS</p>
+                <div className="id-back-table">
+                  <div><span>CARDHOLDER</span><strong>{user.name}</strong></div>
+                  <div><span>MEMBER ID</span><strong>{memberCode}</strong></div>
+                  <div><span>PHONE</span><strong>{info.phone || 'Not set'}</strong></div>
+                  <div><span>EMAIL</span><strong>{user.email}</strong></div>
+                  <div><span>MEMBERSHIP</span><strong>{planName}</strong></div>
+                  <div><span>EMERGENCY</span><strong>{info.emergencyName || info.emergencyPhone || 'Not set'}</strong></div>
+                </div>
+                <div className="id-back-sign-row" aria-hidden="true">
+                  <span className="id-back-stamp">VERIFIED</span>
+                  <span className="id-back-sign">Authorized Signature</span>
+                </div>
+                <div className="id-back-barcode-wrap" aria-hidden="true">
+                  <div className="id-card-barcode" />
+                </div>
+              </article>
+            </button>
           </div>
         </div>
       </div>
-    </article>
+
+      <div className="id-finish-bar">
+        <span className="id-finish-label"><i className="fa-solid fa-sparkles" aria-hidden="true" /> CARD MATERIAL FINISH:</span>
+        <div className="id-finish-pills" role="group" aria-label="Card material finish">
+          {CARD_FINISHES.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              className={'id-finish-pill' + (finish === item.id ? ' active' : '')}
+              onClick={() => setFinish(item.id)}
+            >
+              <i className={'fa-solid ' + item.icon} aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
-export default function Profile({ user, booking, onBack, onPhotoChange }) {
+export default function Profile({ user, booking, onBack, onPhotoChange, onProfileUpdate, onSignOut }) {
   const info = user.profile || {};
   const fileInput = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [status, setStatus] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(() => ({
+    name: user.name || '',
+    phone: info.phone || '',
+    dob: info.dob || '',
+    gender: info.gender || '',
+    fitnessLevel: info.fitnessLevel || '',
+    height: info.height || '',
+    weight: info.weight || '',
+    medicalNotes: info.medicalNotes || '',
+    emergencyName: info.emergencyName || '',
+    emergencyPhone: info.emergencyPhone || '',
+  }));
   const initials = user.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
+
+  useEffect(() => {
+    const next = user.profile || {};
+    setDraft({
+      name: user.name || '',
+      phone: next.phone || '',
+      dob: next.dob || '',
+      gender: next.gender || '',
+      fitnessLevel: next.fitnessLevel || '',
+      height: next.height || '',
+      weight: next.weight || '',
+      medicalNotes: next.medicalNotes || '',
+      emergencyName: next.emergencyName || '',
+      emergencyPhone: next.emergencyPhone || '',
+    });
+  }, [user]);
+
+  function saveProfile(event) {
+    event.preventDefault();
+    if (!onProfileUpdate) return;
+    const trimmedName = draft.name.trim();
+    if (!trimmedName) return setStatus('Name cannot be empty.');
+    onProfileUpdate({
+      name: trimmedName,
+      profile: {
+        phone: draft.phone.trim(),
+        dob: draft.dob,
+        gender: draft.gender,
+        fitnessLevel: draft.fitnessLevel,
+        height: draft.height.trim(),
+        weight: draft.weight.trim(),
+        medicalNotes: draft.medicalNotes.trim(),
+        emergencyName: draft.emergencyName.trim(),
+        emergencyPhone: draft.emergencyPhone.trim(),
+      },
+    });
+    setEditing(false);
+    setStatus('Profile updated.');
+  }
 
   function stopCamera() {
     streamRef.current?.getTracks().forEach(track => track.stop());
@@ -131,8 +310,19 @@ export default function Profile({ user, booking, onBack, onPhotoChange }) {
     ['Emergency contact', [['Name', info.emergencyName], ['Phone', info.emergencyPhone]]],
   ];
   return <section className="section member-profile">
-    {!onBack && <a className="button profile-back" href="#dashboard"><i className="fa-solid fa-arrow-left" aria-hidden="true" />Back to dashboard</a>}
-    <h1>{onBack ? user.name + '’s profile' : 'My profile'}</h1>
+    <div className="profile-top-row">
+      <h1>{onBack ? user.name + '’s profile' : 'My profile'}</h1>
+      {!onBack && onSignOut && (
+        <button type="button" className="button secondary compact profile-logout-btn" onClick={onSignOut}>
+          <i className="fa-solid fa-right-from-bracket" aria-hidden="true" />
+          <span>Sign out</span>
+        </button>
+      )}
+    </div>
+    <section className="profile-group profile-id-first">
+      <h2>Membership ID Card</h2>
+      <MembershipIdCard user={user} booking={booking} />
+    </section>
     <div className="card profile-header">
       <div className="profile-avatar">
         {info.photo ? <img src={info.photo} alt={user.name} /> : <span>{initials}</span>}
@@ -140,19 +330,58 @@ export default function Profile({ user, booking, onBack, onPhotoChange }) {
       <div className="profile-identity">
         <strong>{user.name}</strong>
         <span>{user.email}</span>
-        {onPhotoChange && <div className="profile-photo-actions">
-          <input ref={fileInput} type="file" accept="image/*" onChange={handleFile} hidden />
-          <button type="button" className="button compact" onClick={() => fileInput.current?.click()}>
-            <i className="fa-solid fa-image" aria-hidden="true" />{info.photo ? 'Change photo' : 'Add photo'}
-          </button>
-          <button type="button" className="button secondary compact" onClick={cameraOpen ? stopCamera : openCamera}>
-            <i className="fa-solid fa-camera" aria-hidden="true" />{cameraOpen ? 'Close camera' : 'Take photo'}
-          </button>
-          {info.photo && <button type="button" className="button secondary compact" onClick={() => { onPhotoChange(''); setStatus('Profile photo removed.'); }}>Remove</button>}
+        {(onPhotoChange || onProfileUpdate) && <div className="profile-photo-actions">
+          {onPhotoChange && <>
+            <input ref={fileInput} type="file" accept="image/*" onChange={handleFile} hidden />
+            <button type="button" className="button compact" onClick={() => fileInput.current?.click()}>
+              <i className="fa-solid fa-image" aria-hidden="true" />{info.photo ? 'Change photo' : 'Add photo'}
+            </button>
+            <button type="button" className="button secondary compact" onClick={cameraOpen ? stopCamera : openCamera}>
+              <i className="fa-solid fa-camera" aria-hidden="true" />{cameraOpen ? 'Close camera' : 'Take photo'}
+            </button>
+            {info.photo && <button type="button" className="button secondary compact" onClick={() => { onPhotoChange(''); setStatus('Profile photo removed.'); }}>Remove</button>}
+          </>}
+          {onProfileUpdate && <button type="button" className="button secondary compact" onClick={() => setEditing(v => !v)}>
+            <i className="fa-solid fa-pen-to-square" aria-hidden="true" />{editing ? 'Close editor' : 'Edit profile'}
+          </button>}
         </div>}
         {status && <p className="profile-photo-note" role="status">{status}</p>}
       </div>
     </div>
+    {editing && onProfileUpdate && <form className="card profile-edit-form" onSubmit={saveProfile}>
+      <h2>Edit profile</h2>
+      <div className="profile-edit-grid">
+        <label><span>Full name</span><input type="text" required value={draft.name} onChange={e => setDraft(d => ({ ...d, name: e.target.value }))} /></label>
+        <label><span>Phone</span><input type="tel" value={draft.phone} onChange={e => setDraft(d => ({ ...d, phone: e.target.value }))} /></label>
+        <label><span>Date of birth</span><input type="date" value={draft.dob} onChange={e => setDraft(d => ({ ...d, dob: e.target.value }))} /></label>
+        <label><span>Gender</span>
+          <select value={draft.gender} onChange={e => setDraft(d => ({ ...d, gender: e.target.value }))}>
+            <option value="">Select gender</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other</option>
+            <option value="prefer-not">Prefer not to say</option>
+          </select>
+        </label>
+        <label><span>Fitness level</span>
+          <select value={draft.fitnessLevel} onChange={e => setDraft(d => ({ ...d, fitnessLevel: e.target.value }))}>
+            <option value="">Select level</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select>
+        </label>
+        <label><span>Height (cm)</span><input type="text" value={draft.height} onChange={e => setDraft(d => ({ ...d, height: e.target.value }))} /></label>
+        <label><span>Body weight (kg)</span><input type="text" value={draft.weight} onChange={e => setDraft(d => ({ ...d, weight: e.target.value }))} /></label>
+        <label><span>Emergency contact name</span><input type="text" value={draft.emergencyName} onChange={e => setDraft(d => ({ ...d, emergencyName: e.target.value }))} /></label>
+        <label><span>Emergency contact phone</span><input type="tel" value={draft.emergencyPhone} onChange={e => setDraft(d => ({ ...d, emergencyPhone: e.target.value }))} /></label>
+        <label className="profile-edit-full"><span>Health notes</span><textarea rows={2} value={draft.medicalNotes} onChange={e => setDraft(d => ({ ...d, medicalNotes: e.target.value }))} /></label>
+      </div>
+      <div className="profile-edit-actions">
+        <button type="submit" className="button compact">Save changes</button>
+        <button type="button" className="button secondary compact" onClick={() => setEditing(false)}>Cancel</button>
+      </div>
+    </form>}
     {cameraOpen && <div className="card profile-camera">
       <video ref={videoRef} autoPlay playsInline muted />
       <div className="profile-photo-actions">
@@ -162,10 +391,6 @@ export default function Profile({ user, booking, onBack, onPhotoChange }) {
         <button type="button" className="button secondary compact" onClick={stopCamera}>Cancel</button>
       </div>
     </div>}
-    <section className="profile-group">
-      <h2>Membership ID Card</h2>
-      <MembershipIdCard user={user} booking={booking} />
-    </section>
     {sections.map(([heading, fields]) => {
       const visible = fields.filter(([, value]) => value);
       return visible.length > 0 && <section className="profile-group" key={heading}>
@@ -173,5 +398,32 @@ export default function Profile({ user, booking, onBack, onPhotoChange }) {
         <dl className="profile-fields">{visible.map(([label, value]) => <div className="card profile-field" key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       </section>;
     })}
+    {!onBack && (
+      <nav className="mobile-bottom-nav" aria-label="Mobile dashboard navigation">
+        {[
+          { id: 'overview', label: 'Home', icon: 'fa-house' },
+          { id: 'workouts', label: 'Workouts', icon: 'fa-dumbbell' },
+          { id: 'nutrition', label: 'Nutrition', icon: 'fa-bowl-food' },
+          { id: 'classes', label: 'Classes', icon: 'fa-calendar-check' },
+          { id: 'profile', label: 'Profile', icon: 'fa-user' },
+        ].map(item => (
+          <button
+            key={item.id}
+            type="button"
+            className={'mobile-bottom-nav-item' + (item.id === 'profile' ? ' active' : '')}
+            aria-current={item.id === 'profile' ? 'page' : undefined}
+            onClick={() => {
+              if (item.id === 'profile') return;
+              sessionStorage.setItem('dashboardTab', item.id);
+              location.hash = '#dashboard';
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
+            <i className={'fa-solid ' + item.icon} aria-hidden="true" />
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </nav>
+    )}
   </section>;
 }

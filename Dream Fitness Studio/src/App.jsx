@@ -2,6 +2,7 @@ import studioCss from './styles.css?inline';
 import PageSkeleton from './Skeleton';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useStoredState } from './storage';
+import NotificationBell from './member/NotificationBell';
 
 const AdminPortal = lazy(() => import('./AdminPortal'));
 const AdminMembers = lazy(() => import('./MemberArrival'));
@@ -12,10 +13,17 @@ const Register = lazy(() => import('./member/Register'));
 const Recovery = lazy(() => import('./member/Recovery'));
 const Dashboard = lazy(() => import('./member/Dashboard'));
 
+const sharedFeatures = [
+  'Gym floor access',
+  'Strength and cardio equipment',
+  'Equipment orientation',
+  'Group training sessions',
+];
+
 const plans = [
-  { id: 'starter', name: 'Starter', price: '999', features: ['Gym floor access', 'Strength and cardio equipment', 'Equipment orientation'] },
-  { id: 'performance', name: 'Performance', price: '1,499', features: ['Everything in Starter', 'Group training sessions', 'Monthly progress check-in'] },
-  { id: 'elite', name: 'Elite', price: '2,499', features: ['Everything in Performance', 'Personal coaching sessions', 'Individual workout plan'] },
+  { id: 'starter', name: '1 Month', period: '1 month', price: '999', features: sharedFeatures },
+  { id: 'performance', name: '2 Months', period: '2 months', price: '3,500', features: sharedFeatures },
+  { id: 'elite', name: '6 Months', period: '6 months', price: '8,000', features: sharedFeatures },
 ];
 
 const admin = { name: 'Studio Admin', email: 'admin@dreamfitness.demo', role: 'admin' };
@@ -71,11 +79,24 @@ function App() {
     else window.location.hash = next;
   }, []);
 
-  useEffect(() => {
-    if (['account','admin','dashboard','profile'].includes(page) && !user) location.replace('#login');
-    else if ((page === 'dashboard' || page === 'profile') && isAdmin) location.replace('#admin');
-    else if ((page === 'login' || page === 'register') && user) location.replace(isAdmin ? '#admin' : '#dashboard');
+  const effectivePage = useMemo(() => {
+    if (['account', 'admin', 'dashboard', 'profile'].includes(page) && !user) return 'login';
+    if (user && isAdmin && page !== 'admin') return 'admin';
+    if (user && !isAdmin && !['dashboard', 'profile'].includes(page)) return 'dashboard';
+    return page;
   }, [page, user, isAdmin]);
+
+  const profileStreak = useMemo(() => {
+    if (!user || isAdmin) return 0;
+    try {
+      const records = JSON.parse(localStorage.getItem('dream-fitness:routine:' + user.email) || '{}');
+      return Object.values(records).filter(r => Boolean(r?.checkIn || r?.finished || (r?.done?.length ?? 0) >= 4)).length;
+    } catch { return 0; }
+  }, [user, isAdmin, effectivePage]);
+
+  useEffect(() => {
+    if (effectivePage !== page) go(effectivePage, true);
+  }, [effectivePage, page, go]);
 
   useEffect(() => {
     if (!user) return;
@@ -147,7 +168,7 @@ function App() {
     }
   }, [go, saveSession]);
 
-  if (page === 'login') return <Suspense fallback={<PageSkeleton />}><Login users={users} admin={admin} onLogin={email => {
+  if (effectivePage === 'login') return <Suspense fallback={<PageSkeleton />}><Login users={users} admin={admin} onLogin={email => {
     if (email !== admin.email) {
       const key = 'dream-fitness:routine:' + email;
       const records = JSON.parse(localStorage.getItem(key) || '{}');
@@ -163,10 +184,9 @@ function App() {
     window.history.pushState({ portalGuard: true }, '', '#' + landing);
     setPage(landing);
   }} /></Suspense>;
-  if (page === 'register') return <Suspense fallback={<PageSkeleton />}><Register saveUsers={saveUsers} admin={admin} /></Suspense>;
-  if (page === 'forgot-password') return <Suspense fallback={<PageSkeleton />}><Recovery /></Suspense>;
-  if (['dashboard','account','admin','profile'].includes(page) && !user) return null;
-  if (page === 'dashboard') return isAdmin ? null : <Suspense fallback={<PageSkeleton />}><Dashboard key={user.email} user={user} signOut={logout} theme={theme} onToggleTheme={toggleTheme}
+  if (effectivePage === 'register') return <Suspense fallback={<PageSkeleton />}><Register saveUsers={saveUsers} admin={admin} /></Suspense>;
+  if (effectivePage === 'forgot-password') return <Suspense fallback={<PageSkeleton />}><Recovery /></Suspense>;
+  if (effectivePage === 'dashboard' && user && !isAdmin) return <Suspense fallback={<PageSkeleton />}><Dashboard key={user.email} user={user} signOut={logout} theme={theme} onToggleTheme={toggleTheme}
     booking={bookings.filter(item => item.email === user.email && activeBooking(item)).at(-1)} /></Suspense>;
 
   const themeBtn = (
@@ -180,17 +200,54 @@ function App() {
   return (
     <>
       <style>{studioCss}</style>
+      {effectivePage === 'profile' && user && !isAdmin ? (
+        <header className="top-navbar">
+          <div className="nav-left">
+            <a className="mobile-brand" href="#dashboard">
+              <span className="mobile-brand-mark" aria-hidden="true">DF</span>
+              <span className="mobile-brand-name">{'Hello, ' + user.name + '!'}</span>
+            </a>
+            <div className="greeting">
+              <h2>{'Hello, ' + user.name + '!'}</h2>
+              <p>Ready to crush today's workout? Let's go!</p>
+            </div>
+          </div>
+          <div className="nav-right">
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              <i className={'fa-solid ' + (theme === 'dark' ? 'fa-sun' : 'fa-moon')} aria-hidden="true" />
+              <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            </button>
+            <NotificationBell
+              user={user}
+              booking={bookings.filter(item => item.email === user.email && activeBooking(item)).at(-1)}
+              onOpenChat={() => {
+                sessionStorage.setItem('dashboardTab', 'chat');
+                location.hash = '#dashboard';
+              }}
+            />
+            <div className="streak-pill">
+              <i className="fa-solid fa-fire" aria-hidden="true" />
+              <span>{profileStreak} Day Streak</span>
+            </div>
+          </div>
+        </header>
+      ) : (
       <header className="header">
-        {page === 'admin' ? <span className="brand"><span className="brand-mark" aria-hidden="true">DF</span><span>DREAM FITNESS<small>STUDIO</small></span></span> : <a className="brand" href="#home"><span className="brand-mark" aria-hidden="true">DF</span><span>DREAM FITNESS<small>STUDIO</small></span></a>}
-        {page === 'admin' ? <div className="actions">{themeBtn}<button className="button secondary compact" onClick={logout}>Sign out</button></div> : <>
+        {effectivePage === 'admin' ? <span className="brand"><span className="brand-mark" aria-hidden="true">DF</span><span>DREAM FITNESS<small>STUDIO</small></span></span> : <a className="brand" href="#home"><span className="brand-mark" aria-hidden="true">DF</span><span>DREAM FITNESS<small>STUDIO</small></span></a>}
+        {effectivePage === 'admin' ? <div className="actions">{themeBtn}<button className="button secondary compact" onClick={logout}>Sign out</button></div> : <>
         <div className="mobile-controls">
           {!user && <a className="button compact mobile-signin" href="#login">Sign in</a>}
           <button className="mobile-menu" aria-controls="studio-nav" aria-expanded={navOpen} onClick={() => setNavOpen(!navOpen)}>Menu</button>
         </div>
         <nav id="studio-nav" className={navOpen ? "expanded" : ""} aria-label="Primary navigation" onClick={() => setNavOpen(false)}>
-          <a href="#home" aria-current={page === 'home' ? 'page' : undefined}>Home</a>
-          <a href="#plans" aria-current={page === 'plans' ? 'page' : undefined}>Membership</a>
-          <a href="#contact" aria-current={page === 'contact' ? 'page' : undefined}>Contact</a>
+          <a href="#home" aria-current={effectivePage === 'home' ? 'page' : undefined}>Home</a>
+          <a href="#plans" aria-current={effectivePage === 'plans' ? 'page' : undefined}>Membership</a>
+          <a href="#contact" aria-current={effectivePage === 'contact' ? 'page' : undefined}>Contact</a>
           {themeBtn}
           {user ? <>
             {!isAdmin && <a href="#dashboard">Dashboard</a>}
@@ -200,15 +257,22 @@ function App() {
         </nav>
         </>}
       </header>
+      )}
 
-      <main>
+      <main key={effectivePage} className="page-transition">
         <Suspense fallback={<PageSkeleton />}>
-        {page === 'profile' && user && !isAdmin && <Profile user={user}
+        {effectivePage === 'profile' && user && !isAdmin && <Profile user={user}
           booking={bookings.filter(item => item.email === user.email && activeBooking(item)).at(-1)}
+          onSignOut={logout}
           onPhotoChange={photo => {
             saveUsers(users.map(member => member.email === user.email ? { ...member, profile: { ...member.profile, photo } } : member));
+          }}
+          onProfileUpdate={updated => {
+            saveUsers(users.map(member => member.email === user.email
+              ? { ...member, name: updated.name, profile: { ...member.profile, ...updated.profile } }
+              : member));
           }} />}
-        {page === 'home' && <>
+        {effectivePage === 'home' && <>
           <section className="hero">
             <div className="hero-inner">
               <p className="eyebrow">Strength · Conditioning · Coaching</p>
@@ -229,7 +293,7 @@ function App() {
 
         {notice && <p className="notice" role="status">{notice}</p>}
 
-        {page === 'plans' && <section className="section">
+        {effectivePage === 'plans' && <section className="section">
           <h1>Membership</h1>
           <p>Choose a monthly plan and send a booking request to the studio.</p>
           {selectedPlan && user && !isAdmin && <div className="card confirmation">
@@ -240,14 +304,14 @@ function App() {
           <div className="grid">
             {plans.map(plan => <article className={'card plan ' + (plan.id === 'performance' ? 'featured' : '')} key={plan.id}>
               <h2>{plan.name}</h2>
-              <p className="price">₹{plan.price}<small> / month</small></p>
+              <p className="price">₹{plan.price}<small> / {plan.period}</small></p>
               <ul>{plan.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
               {!isAdmin && <button className="button" onClick={() => choosePlan(plan)}>Choose {plan.name}</button>}
             </article>)}
           </div>
         </section>}
 
-        {page === 'contact' && <section className="section narrow">
+        {effectivePage === 'contact' && <section className="section narrow">
           <form className="card form" onSubmit={sendEnquiry}>
             <h1>Contact the studio</h1>
             <Field label="Name" name="name" defaultValue={user?.name} maxLength={80} />
@@ -257,7 +321,7 @@ function App() {
           </form>
         </section>}
 
-        {page === 'admin' && isAdmin && <AdminPortal onLogout={logout} user={user} panels={{
+        {effectivePage === 'admin' && isAdmin && <AdminPortal onLogout={logout} user={user} panels={{
           overview: openSection => <><h2>Overview</h2>
             <p>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}</p>
             <dl className="overview-counts">
