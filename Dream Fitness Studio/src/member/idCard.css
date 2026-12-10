@@ -74,8 +74,9 @@
 }
 .id-pass-viewport {
   position: relative;
+  height: 32rem;
   border-radius: 1.25rem;
-  padding: 0 1rem 2rem;
+  padding: 0 1rem 1.5rem;
   background:
     radial-gradient(circle at 50% 42%, rgba(99, 102, 241, 0.28), transparent 62%),
     radial-gradient(circle at 50% 85%, rgba(139, 92, 246, 0.14), transparent 55%),
@@ -85,6 +86,7 @@
   overflow: hidden;
   display: flex;
   justify-content: center;
+  align-items: flex-start;
   touch-action: none;
   user-select: none;
   cursor: grab;
