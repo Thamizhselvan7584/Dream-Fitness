@@ -154,7 +154,7 @@ export default function Register(props) {
 <div className="password-strength" id="strengthBar" style={{display: strength ? 'block' : 'none'}}>
 <div className="bar" id="strengthLevel" style={{width: strengthWidth + '%', background: 'var(--primary, #e33)'}}></div>
 </div>
-<div className="strength-text" id="strengthText">{strength}</div>
+
 
 <div className="divider">
 <span>or sign up with</span>
